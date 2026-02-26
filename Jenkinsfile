@@ -189,6 +189,40 @@ def call(body) {
             }
         }
 
+        stage('JMeter Performance Test') {
+            try {
+                // Run JMeter in CLI (non-GUI) mode
+                sh """
+                    jmeter -n \
+                        -t tests/jmeter/test-plan.jmx \
+                        -l build/jmeter-results/results.jtl \
+                        -e -o build/jmeter-results/report \
+                        -j build/jmeter-results/jmeter.log
+                """
+            } catch (e) {
+                currentBuild.result = 'UNSTABLE'
+                tools.notifySlackStatus('BUILD_FAILURE', projectName, version, jobAuthor, jobAuthorEmail, jobChanges, pipelineParams, slackResponse)
+                throw e
+            } finally {
+                // Publish results with the Performance Plugin
+                perfReport(
+                    sourceDataFiles: 'build/jmeter-results/results.jtl',
+                    errorUnstableThreshold: 5,    // mark UNSTABLE if error rate > 5%
+                    errorFailedThreshold: 10,     // mark FAILURE  if error rate > 10%
+                    ignoreFailedBuilds: false
+                )
+                publishHTML(target: [
+                    allowMissing         : true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll              : true,
+                    reportDir            : 'build/jmeter-results/report',
+                    reportFiles          : 'index.html',
+                    reportName           : 'JMeter Report'
+                ])
+                archiveArtifacts(artifacts: 'build/jmeter-results/jmeter.log', allowEmptyArchive: true)
+            }
+        }
+
         stage('Publish') {
             try {
                 if (flavor == 'Qal') {
