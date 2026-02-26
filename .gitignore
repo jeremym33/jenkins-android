@@ -31,3 +31,8 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# JMeter generated output (keep test plans, ignore results/reports)
+jmeter/results/*.jtl
+jmeter/results/*.csv
+jmeter/report/
